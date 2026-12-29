@@ -1,0 +1,11 @@
+name = "calver"
+description = "Computes SemVer 2.0 compatible calendar versions (YYYY.M.MICRO and YY.M.MICRO) with deterministic date override and clock-skew protection. Runs sandboxed with no network access."
+author = "cutver"
+tier = "official"
+repository = "https://github.com/cutver/plugins"
+capabilities = ["versioning.v1"]
+
+[[release]]
+version = "0.1.0"
+url = "https://github.com/cutver/plugins/releases/download/calver-v0.1.0/calver.wasm"
+sha256 = "ae8aea8fc08e45ddf631373e2975b898e1dd321ced075beaebbdd31f0c338915"
