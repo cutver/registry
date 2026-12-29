@@ -2,9 +2,12 @@
   "schemaVersion": 1,
   "plugins": [
     "calver",
+    "gitea-publish",
     "github-publish",
     "github-releases",
+    "gitlab-publish",
     "helm-chart",
-    "keepachangelog"
+    "keepachangelog",
+    "webhook-notify"
   ]
 }
