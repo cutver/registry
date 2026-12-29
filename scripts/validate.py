@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 ALLOWED_TIERS = ("official", "verified", "community")
-ALLOWED_CAPABILITIES = ("manifest.v1", "lifecycle.v1", "changelog.v1", "versioning.v1")
+ALLOWED_CAPABILITIES = ("manifest.v1", "lifecycle.v1", "changelog.v1", "versioning.v1", "forge.v1")
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 GLOB_MAGIC_RE = re.compile(r"[*?[]")

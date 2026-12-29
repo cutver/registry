@@ -1,0 +1,11 @@
+name = "forge-capability"
+description = "Example plugin declaring both lifecycle.v1 and forge.v1 capabilities."
+author = "cutver"
+repository = "https://github.com/cutver/plugins"
+tier = "official"
+capabilities = ["lifecycle.v1", "forge.v1"]
+
+[[release]]
+version = "0.1.0"
+url = "https://github.com/cutver/plugins/releases/download/forge-capability-v0.1.0/forge-capability.wasm"
+sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
