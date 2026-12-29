@@ -11,6 +11,7 @@ standard library and performs no network access.
 from __future__ import annotations
 
 import glob
+import json
 import re
 import sys
 import tomllib
@@ -186,9 +187,79 @@ def _expand_arguments(arguments: list[str]) -> list[Path]:
     return paths
 
 
+def validate_index(index_path: Path, entry_paths: list[Path]) -> list[str]:
+    """Validate the catalog index file against the exact set of entry stems."""
+    try:
+        with index_path.open("r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except FileNotFoundError:
+        return [f"{index_path}: error: file not found"]
+    except (OSError, json.JSONDecodeError) as exc:
+        return [f"{index_path}: error: invalid JSON: {exc}"]
+
+    errors: list[str] = []
+    if not isinstance(data, dict):
+        return [f"{index_path}: expected a JSON object"]
+
+    if data.get("schemaVersion") != 1:
+        errors.append(
+            f"{index_path}: schemaVersion: expected 1, found {data.get('schemaVersion')!r}"
+        )
+
+    plugins = data.get("plugins")
+    if not isinstance(plugins, list) or not all(_is_nonempty_str(p) for p in plugins):
+        errors.append(f"{index_path}: plugins: expected a list of non-empty strings")
+        return errors
+
+    if len(plugins) != len(set(plugins)):
+        errors.append(f"{index_path}: plugins: duplicate plugin names found")
+
+    if plugins != sorted(plugins):
+        errors.append(f"{index_path}: plugins: list must be sorted alphabetically")
+
+    expected = sorted(path.stem for path in entry_paths)
+    if sorted(set(plugins)) != expected:
+        errors.append(
+            f"{index_path}: plugins: expected exact match with entry files {expected}, "
+            f"found {sorted(set(plugins))}"
+        )
+
+    return errors
+
+
+def _parse_cli(argv: list[str]) -> tuple[Path | None, list[str]]:
+    """Parse optional ``--index <path>`` followed by entry path arguments."""
+    args = argv[1:]
+    index_path: Path | None = None
+    raw_entries: list[str] = []
+    i = 0
+    while i < len(args):
+        if args[i] == "--index":
+            if i + 1 >= len(args):
+                raise ValueError("--index requires a path argument")
+            index_path = Path(args[i + 1])
+            i += 2
+            continue
+        raw_entries.append(args[i])
+        i += 1
+    return index_path, raw_entries
+
+
 def main(argv: list[str]) -> int:
-    paths = _expand_arguments(argv[1:])
+    try:
+        index_path, raw_entries = _parse_cli(argv)
+    except ValueError as exc:
+        print(f"error: {exc}")
+        return 1
+
+    paths = _expand_arguments(raw_entries)
     if not paths:
+        if index_path is not None:
+            errors = validate_index(index_path, [])
+            if errors:
+                for error in errors:
+                    print(error)
+                return 1
         print("No entries to validate: the registry is empty.")
         return 0
 
@@ -210,6 +281,13 @@ def main(argv: list[str]) -> int:
         if errors:
             failed += 1
             for error in errors:
+                print(error)
+
+    if index_path is not None:
+        index_errors = validate_index(index_path, paths)
+        if index_errors:
+            failed += 1
+            for error in index_errors:
                 print(error)
 
     if failed:

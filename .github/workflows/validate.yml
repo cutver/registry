@@ -24,4 +24,4 @@ jobs:
         run: |
           shopt -s nullglob
           entries=(plugins/*.toml)
-          python3 scripts/validate.py "${entries[@]}"
+          python3 scripts/validate.py --index plugins/index.json "${entries[@]}"
