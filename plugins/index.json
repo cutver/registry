@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "plugins": [
+    "calver",
+    "github-publish",
+    "github-releases",
+    "helm-chart",
+    "keepachangelog"
+  ]
+}
