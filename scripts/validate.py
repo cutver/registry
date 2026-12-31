@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Validate Cutver registry entry files.
 
-Each entry lives at ``plugins/<name>.toml`` and declares where a plugin's
-``.wasm`` binary is published plus the SHA-256 digest that pins it. This script
-takes entry file paths as arguments, reports every problem it finds in each
-file, and exits non-zero when any entry is invalid. It uses only the Python
-standard library and performs no network access.
+Each entry lives at ``plugins/<name>.toml`` and indexes a Cutver plugin
+regardless of source language. Entries default to ``runtime = "wasm"``
+(backward-compatible with existing Cutver clients) and also support
+``runtime = "process"`` plugins invoked via a local command. This script uses
+only the Python standard library and performs no network access.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 ALLOWED_TIERS = ("official", "verified", "community")
+ALLOWED_RUNTIMES = ("wasm", "process")
 ALLOWED_CAPABILITIES = ("manifest.v1", "lifecycle.v1", "changelog.v1", "versioning.v1", "forge.v1")
 
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -51,11 +52,19 @@ def _validate_repository(path: Path, value: object, errors: list[str]) -> None:
         )
 
 
-def _validate_release(path: Path, index: int, release: object, errors: list[str]) -> str | None:
+def _validate_release(
+    path: Path,
+    index: int,
+    release: object,
+    errors: list[str],
+    *,
+    require_wasm: bool,
+    require_sha256: bool,
+) -> str | None:
     """Validate one [[release]] table and return its version when valid."""
     prefix = f"{path}: release[{index}]"
     if not isinstance(release, dict):
-        errors.append(f"{prefix}: expected a table with version, url and sha256")
+        errors.append(f"{prefix}: expected a table with version, url and optional sha256")
         return None
 
     version: str | None = None
@@ -74,25 +83,25 @@ def _validate_release(path: Path, index: int, release: object, errors: list[str]
 
     raw_url = release.get("url")
     if not _is_nonempty_str(raw_url):
-        errors.append(
-            f"{prefix}.url: expected a non-empty https:// URL ending in .wasm"
-        )
+        suffix_hint = " ending in .wasm" if require_wasm else ""
+        errors.append(f"{prefix}.url: expected a non-empty https:// URL{suffix_hint}")
     elif not _is_https_url(raw_url):
         errors.append(
             f"{prefix}.url: expected an https:// URL, found {raw_url!r}"
         )
-    elif not urlparse(raw_url).path.endswith(".wasm"):
+    elif require_wasm and not urlparse(raw_url).path.endswith(".wasm"):
         errors.append(
             f"{prefix}.url: expected a URL whose path ends in .wasm, "
             f"found {raw_url!r}"
         )
 
     raw_sha = release.get("sha256")
-    if not _is_nonempty_str(raw_sha):
-        errors.append(
-            f"{prefix}.sha256: expected 64 lowercase hexadecimal characters"
-        )
-    elif not SHA256_RE.match(raw_sha):
+    if raw_sha is None:
+        if require_sha256:
+            errors.append(
+                f"{prefix}.sha256: expected 64 lowercase hexadecimal characters"
+            )
+    elif not _is_nonempty_str(raw_sha) or not SHA256_RE.match(raw_sha):
         errors.append(
             f"{prefix}.sha256: expected 64 lowercase hexadecimal characters, "
             f"found {raw_sha!r}"
@@ -139,6 +148,14 @@ def validate_entry(path: Path, data: dict) -> list[str]:
             f"found {tier!r}"
         )
 
+    runtime = data.get("runtime", "wasm")
+    if not _is_nonempty_str(runtime) or runtime not in ALLOWED_RUNTIMES:
+        errors.append(
+            f"{path}: runtime: expected one of {', '.join(ALLOWED_RUNTIMES)}, "
+            f"found {runtime!r}"
+        )
+        runtime = "wasm"
+
     capabilities = data.get("capabilities")
     if not isinstance(capabilities, list) or not capabilities:
         errors.append(
@@ -153,16 +170,50 @@ def validate_entry(path: Path, data: dict) -> list[str]:
                     f"{', '.join(ALLOWED_CAPABILITIES)}, found {capability!r}"
                 )
 
-    releases = data.get("release")
-    if not isinstance(releases, list) or not releases:
-        errors.append(
-            f"{path}: release: expected at least one [[release]] table"
-        )
-        return errors
+    if runtime == "process":
+        command = data.get("command")
+        if (
+            not isinstance(command, list)
+            or not command
+            or not all(_is_nonempty_str(part) for part in command)
+        ):
+            errors.append(
+                f"{path}: command: expected a non-empty list of non-empty strings "
+                "for runtime = 'process'"
+            )
+
+        install = data.get("install")
+        if install is not None and not _is_nonempty_str(install):
+            errors.append(f"{path}: install: expected a non-empty string when present")
+
+        releases = data.get("release")
+        if releases is None:
+            return errors
+        if not isinstance(releases, list):
+            errors.append(f"{path}: release: expected a list of [[release]] tables")
+            return errors
+        require_wasm = False
+        require_sha256 = False
+    else:
+        releases = data.get("release")
+        if not isinstance(releases, list) or not releases:
+            errors.append(
+                f"{path}: release: expected at least one [[release]] table"
+            )
+            return errors
+        require_wasm = True
+        require_sha256 = True
 
     seen_versions: dict[str, int] = {}
     for index, release in enumerate(releases):
-        version = _validate_release(path, index, release, errors)
+        version = _validate_release(
+            path,
+            index,
+            release,
+            errors,
+            require_wasm=require_wasm,
+            require_sha256=require_sha256,
+        )
         if version is None:
             continue
         if version in seen_versions:

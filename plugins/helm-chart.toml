@@ -1,5 +1,5 @@
 name = "helm-chart"
-description = "Reads and surgically updates Helm Chart.yaml version fields, with configurable appVersion sync (match, always, never). Runs sandboxed with no network access."
+description = "Keeps Helm Chart.yaml versions and appVersion in sync on every release."
 author = "cutver"
 tier = "official"
 repository = "https://github.com/cutver/plugins"

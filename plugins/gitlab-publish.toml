@@ -1,5 +1,5 @@
 name = "gitlab-publish"
-description = "Publishes releases, Generic Package Registry assets, and checksums to GitLab.com and self-hosted GitLab instances with lifecycle.v1 and forge.v1 support. Sandboxed via WebAssembly."
+description = "Publishes releases, packages, and checksums to GitLab.com and self-hosted GitLab."
 author = "cutver"
 tier = "official"
 repository = "https://github.com/cutver/plugins"

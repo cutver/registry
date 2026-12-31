@@ -1,9 +1,9 @@
 # Cutver Plugin Registry
 
-This registry is a small, declarative index of Cutver plugins. Each plugin gets
-one entry file that points at the released `.wasm` binary and pins the SHA-256
-digest that Cutver checks before loading it. The Cutver CLI reads this index to
-resolve `cutver plugin add <name>`.
+This registry is a declarative index of Cutver plugins regardless of source
+language. It supports both `runtime = "wasm"` entries (default, backward
+compatible with existing Cutver clients) and `runtime = "process"` entries
+invoked via a local command.
 
 The registry holds metadata only. Plugin source code lives in the author's own
 repository; official plugins live in `cutver/plugins`. Nothing here is a build
@@ -13,8 +13,8 @@ input, so a plugin can ship without this repository changing its code.
 
 | Reader | Why they are here |
 | --- | --- |
-| Cutver users | Install a plugin by name and trust the pinned digest. |
-| Plugin authors | Publish an entry that points at their released `.wasm`. |
+| Cutver users | Discover plugins and install or configure them consistently. |
+| Plugin authors | Index plugins written in Rust, TypeScript, Python, Go, or any language implementing the Cutver plugin contract. |
 | Maintainers | Review one small, uniform file per plugin. |
 
 ## The entry format
@@ -22,9 +22,11 @@ input, so a plugin can ship without this repository changing its code.
 One TOML file per plugin at `plugins/<name>.toml`. The file stem must equal
 `name`, so `plugins/github-releases.toml` declares `name = "github-releases"`.
 
+### WASM entry (default)
+
 ```toml
 name = "github-releases"
-description = "Renders release notes grouped by conventional commit type."
+description = "Generates release notes grouped by change type with contributors and changelog links."
 author = "cutver"
 tier = "official"
 repository = "https://github.com/cutver/plugins"
@@ -36,6 +38,24 @@ url = "https://github.com/cutver/plugins/releases/download/github-releases-v0.1.
 sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
 ```
 
+### Process entry
+
+```toml
+name = "my-plugin"
+description = "Generates release notes using any executable."
+author = "example"
+tier = "community"
+runtime = "process"
+repository = "https://github.com/example/cutver-my-plugin"
+capabilities = ["changelog.v1"]
+command = ["npx", "-y", "@example/cutver-my-plugin"]
+install = "npm install -g @example/cutver-my-plugin"
+
+[[release]]
+version = "0.1.0"
+url = "https://github.com/example/cutver-my-plugin/releases/tag/v0.1.0"
+```
+
 Top-level fields:
 
 | Field | Rule |
@@ -45,8 +65,11 @@ Top-level fields:
 | `author` | Non-empty publisher name. |
 | `repository` | Non-empty `https://` URL for the source. |
 | `tier` | One of `official`, `verified`, `community`. |
+| `runtime` | Optional. One of `wasm` (default) or `process`. |
 | `capabilities` | One or more values from the closed set below. |
-| `release` | One or more release tables. |
+| `command` | Required when `runtime = "process"`: non-empty list of non-empty strings. |
+| `install` | Optional when `runtime = "process"`: non-empty install command hint. |
+| `release` | Required (at least one `[[release]]`) for `wasm`; optional for `process`. |
 
 `capabilities` draws from the closed Cutver set:
 
@@ -56,14 +79,15 @@ Top-level fields:
 | `manifest.v1` | `read`, `write` | Read or update a project manifest format. |
 | `lifecycle.v1` | hooks | Run transactional work around bump and release. |
 | `versioning.v1` | `compute` | Derive a version with a custom scheme. |
+| `forge.v1` | `sync_notes` | Update published release notes without moving tags. |
 
-Each `[[release]]` table pins one published build:
+Each `[[release]]` table describes one published build:
 
 | Field | Rule |
 | --- | --- |
 | `version` | Semver, for example `0.1.0` or `0.2.0-rc.1`. Unique within the entry. |
-| `url` | `https://` URL whose path ends in `.wasm`. |
-| `sha256` | Exactly 64 lowercase hexadecimal characters. |
+| `url` | `https://` URL. Must end in `.wasm` when `runtime = "wasm"`. |
+| `sha256` | Required for `wasm`, optional for `process`. Exactly 64 lowercase hexadecimal characters. |
 
 ## What the tiers mean
 
@@ -74,60 +98,39 @@ Each `[[release]]` table pins one published build:
 | `community` | Third-party. Indexed as-is, with no review or endorsement. |
 
 `community` is not a warning label, it is a statement of what happened: nothing
-was reviewed. Treat the pinned digest as the only guarantee, and read the source
-before you install.
+was reviewed. Read the source before installing or running a plugin.
 
 ## Submit an entry
 
 1. Fork this repository.
-2. Release the plugin so the `.wasm` and its `.sha256` sidecar exist on a tag.
-3. Add `plugins/<name>.toml`, using the digest from that release.
-4. Open a pull request.
-5. CI validates the fixture suite and the real entries; fix anything it reports.
-6. A maintainer reviews and merges.
+2. Add `plugins/<name>.toml` matching the schema above.
+3. Open a pull request.
+4. CI validates the fixture suite and all entries; fix anything it reports.
+5. A maintainer reviews and merges.
 
 Before opening the pull request, run the same checks locally:
 
 ```sh
 bash scripts/test_validate.sh
-python3 scripts/validate.py plugins/*.toml
+python3 scripts/validate.py --index plugins/index.json plugins/*.toml
 ```
 
 Contributor checklist:
 
 - [ ] The file name equals the `name` field.
-- [ ] `tier` and every `capabilities` value come from the allowed sets.
-- [ ] Every release `url` ends in `.wasm` and starts with `https://`.
-- [ ] Every `sha256` is 64 lowercase hex characters copied from the release.
+- [ ] `tier`, `runtime` (when set), and every `capabilities` value come from the allowed sets.
+- [ ] For `wasm`, every release `url` ends in `.wasm` and includes a 64-char lowercase `sha256`.
+- [ ] For `process`, `command` is a non-empty list of non-empty strings.
 - [ ] No two releases in the entry share a `version`.
-
-## The digest pins one exact build
-
-The `sha256` value identifies one specific `.wasm` binary, not the plugin in
-general. Rebuild the same source and you get a different binary and a different
-digest, because the plugin toolchain tracks `stable` rather than an exact
-version. Re-release a plugin and the published bytes change too.
-
-That means every new release needs its own entry update. Copy the digest from
-the `.sha256` sidecar attached to that exact release; do not reuse a digest from
-an earlier release, a local build, or another platform. If the digest and the
-downloaded artifact disagree, Cutver refuses to load the plugin, which is the
-intended behavior.
 
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
-| `plugins/` | One entry file per plugin. Empty is valid. |
+| `plugins/` | One entry file per plugin plus `index.json`. |
 | `scripts/` | The validator and its fixture test. |
 | `tests/fixtures/` | Known-valid and known-invalid entries. |
 | `.github/workflows/` | CI that runs the validator. |
-
-## Validate an empty registry
-
-The registry is valid while `plugins/` holds no entries, and it becomes useful
-the moment the first one lands. With no arguments, or with no matching files,
-the validator prints that the registry is empty and exits 0.
 
 ## License
 

@@ -1,0 +1,13 @@
+name = "process-plugin"
+description = "Example process plugin written in any language."
+author = "example"
+tier = "community"
+runtime = "process"
+repository = "https://github.com/example/cutver-process-plugin"
+capabilities = ["changelog.v1"]
+command = ["npx", "-y", "@example/cutver-process-plugin"]
+install = "npm install -g @example/cutver-process-plugin"
+
+[[release]]
+version = "0.1.0"
+url = "https://github.com/example/cutver-process-plugin/releases/tag/v0.1.0"

@@ -1,0 +1,12 @@
+name = "bad-runtime"
+description = "Entry declaring an unsupported runtime."
+author = "example"
+tier = "community"
+runtime = "docker"
+repository = "https://github.com/example/bad-runtime"
+capabilities = ["changelog.v1"]
+
+[[release]]
+version = "0.1.0"
+url = "https://github.com/example/bad-runtime/releases/download/v0.1.0/bad-runtime.wasm"
+sha256 = "0000000000000000000000000000000000000000000000000000000000000000"

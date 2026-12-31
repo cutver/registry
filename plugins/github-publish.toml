@@ -1,5 +1,5 @@
 name = "github-publish"
-description = "Automates GitHub release creation from the notes Cutver renders, and asset publishing with checksum generation. Sandboxed via WebAssembly."
+description = "Creates GitHub releases and uploads assets with checksums."
 author = "cutver"
 tier = "official"
 repository = "https://github.com/cutver/plugins"

@@ -1,5 +1,5 @@
 name = "github-releases"
-description = "Renders release notes grouped by conventional commit type, with contributors, first-time contributors and a full-changelog link. Runs sandboxed with no network access."
+description = "Generates release notes grouped by change type with contributors and changelog links."
 author = "cutver"
 tier = "official"
 repository = "https://github.com/cutver/plugins"

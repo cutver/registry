@@ -1,5 +1,5 @@
 name = "gitea-publish"
-description = "Publishes releases, multipart assets, and checksums to Gitea, Forgejo, and Codeberg REST API v1 with lifecycle.v1 and forge.v1 support. Sandboxed via WebAssembly."
+description = "Publishes releases, assets, and checksums to Gitea, Forgejo, and Codeberg."
 author = "cutver"
 tier = "official"
 repository = "https://github.com/cutver/plugins"

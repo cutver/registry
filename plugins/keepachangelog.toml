@@ -1,5 +1,5 @@
 name = "keepachangelog"
-description = "Forge-agnostic changelog renderer emitting Keep a Changelog 1.1.0 sections (Added, Changed, Deprecated, Removed, Fixed, Security). Runs sandboxed with no network access."
+description = "Generates changelogs in Keep a Changelog 1.1.0 format for any repository."
 author = "cutver"
 tier = "official"
 repository = "https://github.com/cutver/plugins"

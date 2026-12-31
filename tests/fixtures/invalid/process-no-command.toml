@@ -1,0 +1,7 @@
+name = "process-no-command"
+description = "Process entry missing required command field."
+author = "example"
+tier = "community"
+runtime = "process"
+repository = "https://github.com/example/process-no-command"
+capabilities = ["changelog.v1"]

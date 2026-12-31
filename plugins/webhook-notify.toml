@@ -1,5 +1,5 @@
 name = "webhook-notify"
-description = "Dispatches release lifecycle notifications (on_post_release, on_post_promote, on_rollback, on_publish_failed) to Slack, Discord, or generic JSON webhooks. Sandboxed via WebAssembly."
+description = "Sends release notifications to Slack, Discord, or custom JSON webhooks."
 author = "cutver"
 tier = "official"
 repository = "https://github.com/cutver/plugins"
